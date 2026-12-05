@@ -1,0 +1,16 @@
+{
+  "name": "Korfu Törn 2027",
+  "short_name": "Korfu Törn",
+  "description": "Reise-App für unseren Segeltörn: Fristen, Geld, Crews, Listen und Bootswertung.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf3",
+  "theme_color": "#0b8fa3",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
