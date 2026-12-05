@@ -184,7 +184,7 @@ create function korfu.check_pin(pin text, h text) returns boolean language sql a
 $$;
 
 create function korfu.check_code(code text) returns boolean language sql as $$
-  select korfu.check_pin(upper(trim(coalesce(code,''))), code_hash) from korfu.trip where id = 1;
+  select korfu.check_pin(upper(regexp_replace(coalesce(code,''), '\s+', '', 'g')), code_hash) from korfu.trip where id = 1;
 $$;
 
 create function korfu.new_session(pid int) returns text language plpgsql as $$

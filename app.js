@@ -2,7 +2,7 @@
 // Eine Datei, kein Build-Schritt. Daten kommen über das Backend-Modul unten
 // (Supabase im echten Betrieb, PGlite im Browser im Demo-Modus – beide mit derselben SQL-Logik).
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 /* =====================================================================
    Backend (austauschbar): rpc(name, args) und fn(body) für den Push-Dienst
@@ -216,13 +216,13 @@ function login() {
   const card = (h, b) => `<div class="card"><h2>${h}</h2>${b}</div>`;
   let h = '';
   if (lg.step === 'code') {
-    h += card('Ahoi! Schön, dass du dabei bist', `<p class="mute" style="margin:0 0 12px">Gib den Gruppen-Code ein, den du von der Orga bekommen hast. Danach meldest du dich mit Namen und PIN an. Dein Handy bleibt angemeldet.</p>
-     <form id="codef" class="stack"><label for="code" class="lbl">Gruppen-Code</label><input id="code" autocomplete="off" autocapitalize="characters" placeholder="Gruppen-Code" required><button class="btn" ${lg.busy ? 'disabled' : ''}>Weiter</button></form>
-     ${LIVE ? '' : '<p class="note" style="text-align:left">Demo: Der Code lautet KORFU27. PINs: Janine 1111, Bernd 2222, Marcel 3333, alle anderen 1234.</p>'}`);
+    h += card('Schritt 1 von 2: Gruppen-Code', `<p class="mute" style="margin:0 0 12px">Der Gruppen-Code gilt für die ganze Reise, du bekommst ihn von der Orga. Er ist <b>nicht</b> deine PIN. Name und PIN kommen im nächsten Schritt.</p>
+     <form id="codef" class="stack"><label for="code" class="lbl">Gruppen-Code der Reise</label><input id="code" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. KORFU27" value="${LIVE ? '' : 'KORFU27'}" required><button class="btn" ${lg.busy ? 'disabled' : ''}>Weiter</button></form>
+     ${LIVE ? '' : '<p class="note" style="text-align:left">Demo: Der Code KORFU27 ist schon eingetragen, tippe einfach auf „Weiter“. Danach wählst du deinen Namen und gibst die PIN ein: Janine 1111, Bernd 2222, Marcel 3333, alle anderen 1234.</p>'}`);
   } else {
     h += `<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-mode="login" aria-pressed="${lg.mode === 'login'}">Ich bin schon dabei</button><button data-mode="reg" aria-pressed="${lg.mode === 'reg'}">Neu registrieren</button></div>`;
     if (lg.mode === 'login') {
-      h += card('Wer bist du?', `<input id="nf" placeholder="Namen suchen" aria-label="Namen suchen" style="margin-bottom:8px"><div class="names">${lg.names.map(p => `<button data-pick="${esc(p)}" aria-pressed="${lg.pick === p}" style="${lg.pick === p ? 'background:var(--sea);color:#fff;border-color:var(--sea)' : ''}">${esc(p)}</button>`).join('') || '<p class="mute">Lade Namen …</p>'}</div>
+      h += card('Schritt 2 von 2: Wer bist du?', `<input id="nf" placeholder="Namen suchen" aria-label="Namen suchen" style="margin-bottom:8px"><div class="names">${lg.names.map(p => `<button data-pick="${esc(p)}" aria-pressed="${lg.pick === p}" style="${lg.pick === p ? 'background:var(--sea);color:#fff;border-color:var(--sea)' : ''}">${esc(p)}</button>`).join('') || '<p class="mute">Lade Namen …</p>'}</div>
       ${lg.pick ? `<form id="pinf" class="stack" style="margin-top:12px"><label class="lbl" for="pin">PIN für ${esc(lg.pick)}</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" required><button class="btn" ${lg.busy ? 'disabled' : ''}>Anmelden</button></form>` : ''}
       <p class="mute" style="margin:10px 0 0">Dein Name fehlt? Dann tippe oben auf „Neu registrieren“.</p>`);
     } else {
@@ -620,12 +620,13 @@ app.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.id, v = id => document.getElementById(id)?.value ?? '';
   if (f === 'codef') {
-    const c = v('code').trim().toUpperCase();
+    const c = v('code').replace(/\s+/g, '').toUpperCase();
+    if (/^\d{4,6}$/.test(c)) { lg.err = 'Das sieht nach einer PIN aus. Hier kommt zuerst der Gruppen-Code der Reise hin' + (LIVE ? '' : ' (Demo: KORFU27)') + '. Deine PIN gibst du im nächsten Schritt ein.'; return render(); }
     lg.busy = true; lg.err = ''; render();
     try {
       const ok = await backend.rpc('api_check_code', { code: c });
       if (ok) { code = c; LS.set('code', c); lg.step = 'who'; lg.busy = false; await loadNames(); return; }
-      lg.err = 'Der Gruppen-Code stimmt nicht.';
+      lg.err = 'Der Gruppen-Code stimmt nicht.' + (LIVE ? ' Frag bei der Orga nach.' : ' In der Demo lautet er KORFU27.');
     } catch (x) { lg.err = x.message; }
     lg.busy = false; return render();
   }
