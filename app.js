@@ -2,7 +2,7 @@
 // Eine Datei, kein Build-Schritt. Daten kommen über das Backend-Modul unten
 // (Supabase im echten Betrieb, PGlite im Browser im Demo-Modus – beide mit derselben SQL-Logik).
 
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 /* =====================================================================
    Backend (austauschbar): rpc(name, args) und fn(body) für den Push-Dienst
@@ -84,7 +84,7 @@ let S = null;                // Stand vom Server
 try { S = JSON.parse(LS.get('state')); } catch (e) { S = null; }
 let D = null;                // abgeleitete Daten
 let offline = false;
-const U = { tab: 'start', lt: 'einkauf', pf: 'alle', gf: 'alle', boat: null, newPin: null };
+const U = { tab: 'start', lt: 'einkauf', pf: 'alle', gf: 'alle', boat: null, newPin: null, tour: null, wz: null, wzSeen: null };
 const lg = { step: code ? 'who' : 'code', names: [], mode: 'login', pick: null, err: '', busy: false, lastPin: '' };
 const photos = new Map();
 
@@ -180,8 +180,8 @@ function scene(h) {
    Rendern
    ===================================================================== */
 const ICON = { start: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', geld: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>', crew: '<path d="M12 3v13M12 4l7 11H12M3 18h18l-2 3H5z"/>', listen: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>', plan: '<path d="M4 6h8M8 12h12M4 18h10"/>', wertung: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>' };
-const TABS = [['start', 'Start'], ['geld', 'Geld'], ['crew', 'Crew'], ['listen', 'Listen'], ['plan', 'Plan'], ['wertung', 'Wertung']];
-const TITLE = { geld: 'Fristen & Geld', crew: 'Boote & Crews', listen: 'Listen', plan: 'Unterkunft & Route', infos: 'Infos & Notfall', wertung: 'Bootswertung', konto: 'Mein Konto' };
+const TABS = [['start', 'Start'], ['geld', 'Geld'], ['crew', 'Crew'], ['listen', 'Listen'], ['plan', 'Unterkunft'], ['wertung', 'Wertung']];
+const TITLE = { geld: 'Fristen & Geld', crew: 'Boote & Crews', listen: 'Einkauf & Packliste', plan: 'Unterkunft & Route', infos: 'Infos & Notfall', wertung: 'Bootswertung', konto: 'Mein Konto' };
 const VIEWS = { start, geld, crew, listen, plan, infos, wertung, konto };
 
 function banner() {
@@ -194,6 +194,7 @@ function banner() {
 function render() {
   if (!token || !D) {
     app.style.gridTemplateRows = 'auto auto 1fr';
+    if (U.tour != null) { app.innerHTML = `<div class="top"><small>Korfu Törn</small><h1>Was kann die App?</h1></div><div>${banner()}</div><main id="m">${tour()}</main>`; return; }
     app.innerHTML = `<div class="top"><small>${esc(S?.trip?.name || 'Korfu Törn 2027')}</small><h1>Willkommen an Bord</h1></div><div>${banner()}</div><main id="m">${login()}</main>`;
     return;
   }
@@ -202,13 +203,137 @@ function render() {
     app.innerHTML = `<div class="top"><small>${esc(D.trip.name)}</small><h1>Neue PIN festlegen</h1></div><div>${banner()}</div><main id="m">${mustChange()}</main>`;
     return;
   }
+  if (U.tour != null || U.wz != null) {
+    app.style.gridTemplateRows = 'auto auto 1fr';
+    app.innerHTML = `<div class="top"><small>${esc(D.trip.name)}</small><h1>${U.tour != null ? 'Was kann die App?' : 'Kurz einrichten'}</h1></div><div>${banner()}</div><main id="m">${U.tour != null ? tour() : wizard()}</main>`;
+    return;
+  }
   app.style.gridTemplateRows = 'auto auto 1fr auto';
   const v = VIEWS[U.tab] || start;
-  app.innerHTML = `<div class="top"><small><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M3 13V2l5 11z M9 13V0l6 13z M14 13V5l3 8z" fill="#fff"/></svg>${esc(D.trip.name)}</small><h1>${U.tab === 'start' ? 'Hallo ' + esc(D.me.name) : TITLE[U.tab]}</h1><div class="tb"><button class="who2" data-tab="infos" aria-current="${U.tab === 'infos'}">Infos</button><button class="who2" data-tab="konto" aria-current="${U.tab === 'konto'}" aria-label="Mein Konto">${esc(D.me.name)} ▾</button></div></div>
+  app.innerHTML = `<div class="top"><small><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M3 13V2l5 11z M9 13V0l6 13z M14 13V5l3 8z" fill="#fff"/></svg>${esc(D.trip.name)}</small><h1>${U.tab === 'start' ? 'Hallo ' + esc(D.me.name) : TITLE[U.tab]}</h1><div class="tb"><button class="who2" data-tab="infos" aria-current="${U.tab === 'infos'}">Infos</button><button class="who2" data-tab="konto" aria-current="${U.tab === 'konto'}" aria-label="Mein Konto">${esc(D.me.name)} ▾${tabCount('konto') ? '<span class="nb">' + tabCount('konto') + '</span>' : ''}</button></div></div>
  <div>${banner()}</div>
- <main id="m">${v()}</main>
- <nav>${TABS.map(([k, l]) => `<button data-tab="${k}" aria-current="${U.tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</nav>`;
+ <main id="m">${U.tab === 'start' ? '' : intro(U.tab) + needBox(U.tab)}${v()}</main>
+ <nav>${TABS.map(([k, l]) => `<button data-tab="${k}" aria-current="${U.tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}${tabCount(k) ? `<span class="nb" aria-label="${tabCount(k)} offen">${tabCount(k)}</span>` : ''}</button>`).join('')}</nav>`;
   if (U.tab === 'wertung') loadPhotos();
+}
+
+/* =====================================================================
+   Was fehlt noch von mir? (Grundlage für Startseite, Zähler, Hinweise, Einrichtung)
+   ===================================================================== */
+function checks() {
+  const me = D.me, c = [], dl = k => DL().find(d => d.id === k);
+  const reg = dl('reg');
+  c.push({ k: 'rsvp', tab: 'start', anchor: 'sec-rsvp', done: me.rsvp === 'ja' || me.rsvp === 'nein', t: 'Sag Bescheid, ob du dabei bist', d: reg?.d, how: 'Ja, Vielleicht oder Nein antippen' });
+  if (me.rsvp === 'nein') return c;
+  for (const x of DL()) {
+    if (x.id === 'reg') continue;
+    if (x.pay) c.push({ k: x.id, tab: 'geld', anchor: 'sec-iban', done: status(x), t: `${x.t}: ${eur(share() * x.pay)}`, d: x.d, how: 'Kontodaten unter „Geld“. Bernd hakt ab, sobald das Geld da ist.', wait: true });
+    else if (x.id === 'crew') c.push({ k: 'crew', tab: 'crew', anchor: 'sec-crewdata', done: status(x), t: x.t, d: x.d, how: 'Ausweisdaten direkt an den Skipper schicken, dann hier abhaken', tick: 'crew' });
+    else c.push({ k: x.id, tab: 'start', done: status(x), t: x.t, d: x.d, how: 'Wenn erledigt, abhaken', tick: x.id });
+  }
+  c.push({ k: 'acc', tab: 'plan', anchor: 'sec-acc', done: !!D.pb[me.id]?.acc, t: 'Unterkunft vor oder nach dem Törn teilen?', how: 'Zeitraum eintragen oder „Brauche ich nicht“' });
+  if (LIVE) c.push({ k: 'push', tab: 'konto', anchor: 'sec-push', done: !!LS.get('push'), t: 'Push-Mitteilungen einschalten', how: 'Damit du Infos der Skipper und Erinnerungen bekommst' });
+  const sb = D.boats.find(b => b.skipper === me.id);
+  if (sb) { const n = ROLES.filter(([k]) => !S.duties[sb.id + ':' + k]).length; c.push({ k: 'duty', tab: 'crew', anchor: 'sec-duty', done: !n, t: `Als Skipper: Aufgaben an Bord verteilen${n ? ` (${n} offen)` : ''}`, how: 'Unter „Crew“ jeder Aufgabe jemanden zuordnen' }); }
+  if (days(D.trip.start) <= 21 && PACK().length) { const pk = (me.pack || []).filter(i => i < PACK().length).length; c.push({ k: 'pack', tab: 'listen', lt: 'pack', anchor: 'sec-pack', done: pk === PACK().length, t: `Packliste abhaken (${pk} von ${PACK().length})`, how: 'Unter „Listen“ → „Meine Packliste“' }); }
+  return c;
+}
+const openChecks = () => checks().filter(x => !x.done).sort((a, b) => (a.d ? pd(a.d) : 9e15) - (b.d ? pd(b.d) : 9e15));
+const tabCount = tab => openChecks().filter(x => x.tab === tab && !x.wait).length;
+
+function dueText(d) { if (!d) return ''; const n = days(d); return n < 0 ? `<span style="color:var(--sig);font-weight:600">überfällig seit ${fmt(d)}</span>` : n <= 21 ? `<span style="color:var(--sig);font-weight:600">bis ${fmt(d)} · noch ${n} ${n === 1 ? 'Tag' : 'Tage'}</span>` : `bis ${fmt(d)}`; }
+function itemBtn(x) {
+  if (x.k === 'rsvp') return `<button class="btn sm" data-jump="${x.tab}|${x.anchor}">Antworten</button>`;
+  if (x.k === 'push') return `<button class="btn sm" data-a="pushon">Einschalten</button>`;
+  if (x.tick) return `<button class="btn sm" data-tick="${x.tick}">Erledigt</button>`;
+  return `<button class="btn ghost sm" data-jump="${x.tab}|${x.anchor || ''}" ${x.lt ? `data-lt="${x.lt}"` : ''}>${x.wait ? 'Ansehen' : 'Eintragen'}</button>`;
+}
+
+// Große Karte oben auf der Startseite
+function todoCard() {
+  const all = checks(), open = openChecks(), done = all.length - open.length;
+  if (!open.length) return `<div class="card need ok"><h2>Von dir ist alles da ✓</h2><p class="mute" style="margin:0">Danke! Wir melden uns, wenn wieder etwas gebraucht wird.</p></div>`;
+  return `<div class="card need"><div class="needhead"><h2>Von dir fehlt noch: ${open.length}</h2><span class="mute">${done} von ${all.length} erledigt</span></div>
+  <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${done}"><i style="width:${done / all.length * 100}%"></i></div>
+  ${open.map(x => `<div class="row"><div><b>${esc(x.t)}</b><div class="mute">${x.d ? dueText(x.d) + ' · ' : ''}${esc(x.how)}</div></div>${itemBtn(x)}</div>`).join('')}
+  ${open.some(x => ['rsvp', 'acc', 'crew', 'push', 'fly'].includes(x.k)) ? '<button class="btn wide" data-a="wizard" style="margin-top:8px">Alles Schritt für Schritt ausfüllen</button>' : ''}</div>`;
+}
+
+// Hinweis oben auf jedem Tab
+function needBox(tab) {
+  const L = openChecks().filter(x => x.tab === tab);
+  if (!L.length) return '';
+  return `<div class="card need slim"><h3>Hier fehlt noch etwas von dir</h3>${L.map(x => `<div class="row"><div>${esc(x.t)}<div class="mute">${x.d ? dueText(x.d) + ' · ' : ''}${esc(x.how)}</div></div>${x.anchor ? `<button class="btn ghost sm" data-jump="${tab}|${x.anchor}">Hin</button>` : ''}</div>`).join('')}</div>`;
+}
+const INTRO = { geld: 'Was du zahlst, an wen und bis wann.', crew: 'Wer auf welchem Boot ist, wer was an Bord macht, und deine Crewdaten.', listen: 'Einkaufsliste deines Boots (wer kauft was) und deine persönliche Packliste.', plan: 'Wer vor oder nach dem Törn eine Unterkunft teilen will, und eure Wünsche für die Route.', wertung: 'Der Wettkampf der drei Boote: Foto-Challenges, Awards und Seemeilen.', infos: 'Hafen, Zeiten, Notfallnummern. Auch ohne Netz lesbar.', konto: 'PIN, Push-Mitteilungen und App installieren.' };
+const intro = tab => INTRO[tab] ? `<p class="lead">${INTRO[tab]}</p>` : '';
+
+/* =====================================================================
+   Geführte Einrichtung
+   ===================================================================== */
+const WZ_KEYS = ['rsvp', 'fly', 'acc', 'crew', 'push'];
+function wizardSteps() {
+  const open = new Set(checks().filter(x => !x.done).map(x => x.k));
+  const s = ['hello'];
+  WZ_KEYS.forEach(k => { if (open.has(k) || U.wzSeen?.includes(k)) s.push(k); });
+  s.push('end');
+  return s;
+}
+function startWizard() { U.wzSeen = WZ_KEYS.filter(k => checks().some(x => x.k === k && !x.done)); U.wz = 0; render(); }
+function wizard() {
+  const steps = wizardSteps(), i = Math.min(U.wz, steps.length - 1), k = steps[i], me = D.me, t = D.trip;
+  const dots = `<div class="dots" aria-label="Schritt ${i + 1} von ${steps.length}">${steps.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>`;
+  const nav = (next = 'Weiter', skip = true) => `<div class="wznav">${i > 0 ? '<button class="btn ghost" data-wz="back">Zurück</button>' : '<span></span>'}${skip ? `<button class="btn ghost" data-wz="next">${k === 'hello' ? 'Später' : 'Überspringen'}</button>` : ''}</div>`;
+  const dl = id => DL().find(d => d.id === id);
+  let body = '';
+  if (k === 'hello') body = `<div class="welcome">${scene(180)}</div><h2>Ahoi ${esc(me.name)}!</h2><p>In einer Minute hast du alles eingetragen, was die Orga und die Skipper von dir brauchen. Danach zeigt dir die Startseite immer, was noch fehlt.</p>
+    <button class="btn wide" data-wz="next">Los geht’s</button><button class="btn ghost wide" data-a="tour" style="margin-top:8px">Erst zeigen, was die App kann</button><button class="btn ghost wide" data-wz="done" style="margin-top:8px">Später</button>`;
+  if (k === 'rsvp') body = `<h2>Bist du beim Törn dabei?</h2><p class="mute">${fmt(t.start)} – ${fmt(t.end)} ab ${esc(t.port)}.${dl('reg') ? ' Bitte bis ' + fmt(dl('reg').d) + ' verbindlich zusagen.' : ''}</p>
+    <div class="stack">${[['ja', 'Ja, ich bin dabei!'], ['vielleicht', 'Vielleicht, ich weiß es noch nicht'], ['nein', 'Nein, diesmal nicht']].map(([v, l]) => `<button class="btn ${me.rsvp === v ? '' : 'ghost'} big" data-wzrsvp="${v}">${l}</button>`).join('')}</div>`;
+  if (k === 'fly') body = `<h2>Hast du deinen Flug schon gebucht?</h2><p class="mute">Flüge bucht jeder selbst. Ziel ist Korfu (CFU).${dl('fly') ? ' Bitte bis ' + fmt(dl('fly').d) + '.' : ''}</p>
+    <div class="stack"><button class="btn big ${(me.done || {}).fly ? '' : 'ghost'}" data-wzfly="1">Ja, gebucht</button><button class="btn ghost big" data-wz="next">Noch nicht, erinnere mich</button></div>`;
+  if (k === 'acc') { const a = D.pb[me.id]?.acc || {};
+    body = `<h2>Unterkunft vor oder nach dem Törn?</h2><p class="mute">Manche reisen früher an oder bleiben länger. Trag ein, wann du dir eine Unterkunft mit anderen teilen würdest. Wer bucht, klärt ihr danach direkt miteinander.</p>
+    ${[['pre', 'Ich reise früher an', a.pre, addDays(t.start, -1), t.start], ['post', 'Ich bleibe länger', a.post, t.end, addDays(t.end, 1)]].map(([kk, l, r, d1, d2]) => `<label class="chk" style="border:0"><input type="checkbox" id="on-${kk}" ${r ? 'checked' : ''}><span class="t">${l}</span></label>
+    <div class="grid2"><div><label class="mute" for="${kk}-a">von</label><input type="date" id="${kk}-a" value="${r ? r[0] : d1}"></div><div><label class="mute" for="${kk}-b">bis</label><input type="date" id="${kk}-b" value="${r ? r[1] : d2}"></div></div>`).join('')}
+    <div class="stack" style="margin-top:12px"><button class="btn big" data-wzacc="save">Speichern</button><button class="btn ghost big" data-wzacc="none">Brauche ich nicht</button></div>`; }
+  if (k === 'crew') body = `<h2>Crewdaten an deinen Skipper</h2><p class="mute">Für die Crewliste beim Vercharterer braucht ${D.myBoat ? 'Skipper ' + esc(D.myBoat.sk) : 'dein Skipper'} Name, Geburtsdatum, Nationalität und Ausweisnummer. <b>Diese Daten kommen nicht in die App.</b> Schick sie direkt per Nachricht an ${D.myBoat ? esc(D.myBoat.sk) : 'deinen Skipper'}.${dl('crew') ? ' Bis ' + fmt(dl('crew').d) + '.' : ''}</p>
+    <div class="stack"><button class="btn big ${me.crew_sent ? '' : 'ghost'}" data-wzcrew="1">Ja, schon geschickt</button><button class="btn ghost big" data-wz="next">Mache ich später</button></div>`;
+  if (k === 'push') body = `<h2>Push-Mitteilungen einschalten?</h2><p class="mute">Dann bekommst du Infos der Skipper und eine Erinnerung, wenn eine Frist näher kommt. Kein Gruppenchat, nur das Wichtige.</p>
+    ${isIOS && !standalone() ? '<p class="err" style="font-weight:500">Auf dem iPhone geht Push nur, wenn du die App zuerst über Teilen → „Zum Home-Bildschirm“ installierst und von dort öffnest.</p>' : ''}
+    <div class="stack"><button class="btn big" data-a="pushon">Einschalten</button><button class="btn ghost big" data-wz="next">Später</button></div>`;
+  if (k === 'end') { const rest = openChecks();
+    body = `<h2>${rest.length ? 'Fast geschafft!' : 'Alles erledigt!'}</h2>${rest.length ? `<p class="mute">Das steht noch aus. Du findest es jederzeit oben auf der Startseite:</p>${rest.map(x => `<div class="row"><div><b>${esc(x.t)}</b><div class="mute">${x.d ? dueText(x.d) : ''}</div></div></div>`).join('')}` : '<p class="mute">Danke! Wir melden uns, wenn wieder etwas gebraucht wird.</p>'}
+    <button class="btn wide" data-wz="done" style="margin-top:12px">Zur Startseite</button>`; }
+  return `<div class="wz">${dots}<div class="wzbody rise">${body}</div>${k === 'end' || k === 'hello' ? '' : nav()}</div>`;
+}
+
+/* =====================================================================
+   Intro-Tour: Was kann die App?
+   ===================================================================== */
+function bigIcon(paths, col = 'var(--sea)') { return `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`; }
+const TI = {
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  check: '<path d="M4 12l5 5L20 6"/>', cart: '<path d="M3 4h2l2 11h11l2-7H6M9 20h.01M17 20h.01"/>', bed: '<path d="M3 18V8M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6M7 11h.01"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>', msg: '<path d="M4 5h16v11H8l-4 4z"/>', list: ICON.listen, euro: '<path d="M17 6a7 7 0 1 0 0 12M4 10h10M4 14h10"/>',
+  trophy: ICON.wertung, camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/>', boat: ICON.crew, users: '<path d="M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-3-3M17 5a3 3 0 0 1 0 6"/>'
+};
+function tourSlides() {
+  const n = D ? days(D.trip.start) : null;
+  const feat = L => `<div class="feats">${L.map(([i, h, p], j) => `<div class="feat rise" style="animation-delay:${.15 + j * .12}s">${bigIcon(TI[i])}<div><b>${h}</b><div class="mute">${p}</div></div></div>`).join('')}</div>`;
+  return [
+    `<div class="welcome rise">${scene(200)}</div><h2 class="rise">Unser Törn. Eine App.</h2><p class="rise" style="animation-delay:.1s">24 Freunde, 3 Boote, eine Woche Ionisches Meer. Statt Infos im WhatsApp-Verlauf zu suchen, steht hier alles an einem Ort.</p>`,
+    `<h2 class="rise">Du siehst sofort, was von dir fehlt</h2>${feat([['check', 'Deine Liste oben auf der Startseite', 'Zusage, Anzahlung, Flug, Crewdaten: was offen ist und bis wann.'], ['bell', 'Erinnerung per Push', 'Bevor eine Frist abläuft, nur wenn bei dir noch etwas offen ist.'], ['euro', 'Klar, was du zahlst', 'Dein Anteil, Kontodaten zum Kopieren, Bordkasse über Splid.']])}`,
+    `<h2 class="rise">Für die Crew</h2>${feat([['cart', 'Einkaufsliste pro Boot', '„Ich kaufe“ antippen, dann weiß jeder, wer was mitbringt.'], ['list', 'Persönliche Packliste', 'Abhaken, was schon in der Tasche ist.'], ['bed', 'Unterkunft vorher/nachher', 'Sehen, wer zur selben Zeit da ist, und gemeinsam buchen.'], ['map', 'Routenwünsche', 'Lieblingsbuchten vorschlagen und abstimmen. Die Skipper entscheiden.']])}`,
+    `<h2 class="rise">Für die Skipper</h2>${feat([['msg', 'Mitteilungen per Push', 'An die eigene Crew oder an alle. Geht nicht im Chat unter.'], ['users', 'Überblick', 'Wer hat zugesagt, bezahlt und Crewdaten geschickt.'], ['boat', 'Aufgaben an Bord', 'Co-Skipper, Einkauf, Kochen, Bordkasse, Bordbuch verteilen.']])}`,
+    `<h2 class="rise">Drei Boote, ein Wettkampf</h2>${feat([['camera', 'Foto-Challenges', 'Schönste Ankerbucht, bester Sundowner: Alle stimmen ab, nur nicht fürs eigene Boot.'], ['trophy', 'Awards der Woche', 'Beste Köchin, beste Laune bei Flaute. Aufgelöst am letzten Abend.'], ['map', 'Tageslog', 'Seemeilen und Häfen jedes Boots.']])}`,
+    `<div class="welcome rise">${scene(200)}</div><h2 class="rise">${n != null && n > 0 ? 'Noch ' + n + ' Tage. Leinen los!' : 'Leinen los!'}</h2><p class="rise" style="animation-delay:.1s">Je mehr alle eintragen, desto weniger müssen Bernd, Janine und Marcel hinterhertelefonieren. Danke fürs Mitmachen!</p>`
+  ];
+}
+function tour() {
+  const S2 = tourSlides(), i = Math.min(U.tour, S2.length - 1), last = i === S2.length - 1;
+  return `<div class="wz tour">${`<div class="dots">${S2.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div>`}<div class="wzbody" id="tourbody">${S2[i]}</div>
+  <div class="wznav">${i > 0 ? '<button class="btn ghost" data-tour="back">Zurück</button>' : '<button class="btn ghost" data-tour="close">Schließen</button>'}<button class="btn" data-tour="${last ? 'close' : 'next'}">${last ? (D && token ? 'Los geht’s' : 'Schließen') : 'Weiter'}</button></div></div>`;
 }
 
 /* ---------- Login ---------- */
@@ -234,6 +359,7 @@ function login() {
     h += `<button class="btn ghost sm" data-a="othercode" style="margin-bottom:12px">Anderen Gruppen-Code eingeben</button>`;
   }
   if (lg.err) h += `<p class="err" role="alert" style="margin-bottom:12px">${esc(lg.err)}</p>`;
+  h += `<button class="btn ghost wide" data-a="tour" style="margin-bottom:12px">Was kann die App? Kurze Tour ansehen</button>`;
   h += card('Tipp: auf den Home-Bildschirm legen', '<p class="mute" style="margin:0">iPhone (Safari): Teilen-Symbol → „Zum Home-Bildschirm“. Android (Chrome): Menü ⋮ → „App installieren“. Nur so kommen Mitteilungen als Push an.</p>');
   return `<div class="login" style="padding:0"><div class="welcome">${scene(210)}</div>${h}</div>`;
 }
@@ -264,24 +390,13 @@ function pill(ok, d) { if (ok) return '<span class="pill p-ok">erledigt</span>';
 const DL = () => D.trip.deadlines || [];
 const PACK = () => D.trip.pack || [];
 
-function todos() {
-  const t = DL().filter(d => !status(d)).sort((a, c) => pd(a.d) - pd(c.d)).map(d => ({ t: d.t + (d.pay ? ' (' + eur(share() * d.pay) + ')' : ''), d: d.d, go: d.pay ? 'geld' : d.id === 'crew' ? 'crew' : null, tick: !d.pay && !['reg', 'crew'].includes(d.id) ? d.id : null }));
-  if (!D.pb[D.me.id]?.acc) t.push({ t: 'Eintragen, ob du vor/nach dem Törn eine Unterkunft teilen willst', go: 'plan' });
-  const pk = (D.me.pack || []).filter(i => i < PACK().length).length;
-  if (PACK().length && pk < PACK().length) t.push({ t: `Packliste: ${pk} von ${PACK().length} eingepackt`, go: 'listen', lt: 'pack' });
-  return t;
-}
-
 function start() {
-  const b = D.myBoat, n = days(D.trip.start), r = D.me.rsvp, T = todos(), canAll = D.me.skipper || D.me.orga || D.me.admin;
+  const b = D.myBoat, n = days(D.trip.start), r = D.me.rsvp, canAll = D.me.skipper || D.me.orga || D.me.admin;
   const P = S.people;
-  return `<div class="hero">${scene(190)}<div class="over"><div class="sub">${fmt(D.trip.start)} – ${fmt(D.trip.end)} · Korfu</div><div class="big">${n > 0 ? 'noch ' + n + ' Tage' : days(D.trip.end) >= 0 ? 'Leinen los!' : 'Schön war’s!'}</div></div></div>
+  return `${todoCard()}<div class="hero">${scene(190)}<div class="over"><div class="sub">${fmt(D.trip.start)} – ${fmt(D.trip.end)} · Korfu</div><div class="big">${n > 0 ? 'noch ' + n + ' Tage' : days(D.trip.end) >= 0 ? 'Leinen los!' : 'Schön war’s!'}</div></div></div>
  <div class="friends"><div class="avs">${P.slice(0, 6).map(p => av(p.name)).join('')}${P.length > 6 ? `<span class="av" style="background:var(--deep)">+${P.length - 6}</span>` : ''}</div><p><b style="color:var(--ink)">${P.length} Freunde</b> · ${D.boats.length} Boote · ein Sommer</p></div>
- ${!LIVE ? '' : D.me.push ? '' : `<div class="card"><h2>Mitteilungen aufs Handy?</h2><p class="mute" style="margin:0 0 8px">Wenn die Skipper etwas schreiben oder eine Frist naht, bekommst du eine Push-Nachricht.</p><button class="btn wide" data-a="pushon">Push einschalten</button></div>`}
- <div class="card todo"><h2>${T.length ? 'Du musst noch' : 'Alles erledigt'}</h2>
- ${T.length ? T.map(x => `<div class="row"><div style="display:flex;align-items:center"><span class="dot" style="${x.d && days(x.d) > 21 ? 'background:var(--line)' : ''}"></span><div>${esc(x.t)}${x.d ? `<div class="mute">bis ${fmt(x.d)}</div>` : ''}</div></div>
- ${x.tick ? `<button class="btn ghost sm" data-done="${esc(x.tick)}">erledigt</button>` : x.go ? `<button class="btn ghost sm" data-tab="${x.go}" ${x.lt ? `data-lt="${x.lt}"` : ''}>öffnen</button>` : ''}</div>`).join('') : '<p class="mute" style="margin:0">Nichts offen. Gute Fahrt!</p>'}</div>
- <div class="card"><h2>Bist du dabei?</h2><div class="seg">${['ja', 'vielleicht', 'nein'].map(v => `<button data-rsvp="${v}" aria-pressed="${r === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
+ 
+ <div class="card" id="sec-rsvp"><h2>Bist du dabei?</h2><div class="seg">${['ja', 'vielleicht', 'nein'].map(v => `<button data-rsvp="${v}" aria-pressed="${r === v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
  <p class="mute" style="margin:8px 0 0">${S.yes} von ${P.length} fest dabei${DL()[0] ? ' · Frist ' + fmt(DL().find(d => d.id === 'reg')?.d || DL()[0].d) : ''}</p></div>
  ${badges()}
  ${b && myDuties().length ? `<div class="card"><h2>Deine Aufgaben an Bord</h2>${myDuties().map(([k, t, x]) => `<div class="row"><div><b>${t}</b><div class="mute">${x}</div></div></div>`).join('')}</div>` : ''}
@@ -305,7 +420,7 @@ function geld() {
  <div class="row"><div>Bordkasse (Essen, Getränke)<div class="mute">separat, abgerechnet in Splid</div></div><b>${eur(t.bordkasse)}</b></div>
  <div class="row"><div class="mute">Flüge und Unterkünfte organisiert jeder selbst.</div></div>
  ${t.splid ? `<a class="btn ghost" href="${esc(t.splid)}" target="_blank" rel="noopener" style="margin-top:6px">Splid-Gruppe öffnen</a>` : ''}</div>
- <div class="card"><h2>Überweisen an</h2><div class="mute">Empfänger</div><div>${esc(t.holder)}</div><div class="mute" style="margin-top:8px">IBAN</div>
+ <div class="card" id="sec-iban"><h2>Überweisen an</h2><div class="mute">Empfänger</div><div>${esc(t.holder)}</div><div class="mute" style="margin-top:8px">IBAN</div>
  <div class="row" style="border:0;padding-top:0"><span class="iban">${esc(t.iban)}</span><button class="btn ghost" data-a="copy">Kopieren</button></div>
  <div class="mute">Verwendungszweck: ${esc(t.purpose || 'Törn')} ${esc(D.me.name)}</div></div>
  <div class="card"><h2>Fristen</h2>${DL().map(d => `<div class="row"><div>${esc(d.t)}<div class="mute">bis ${fmt(d.d)}${d.pay ? ' · ' + eur(s * d.pay) : ''}</div></div>${pill(status(d), d.d)}</div>`).join('')}
@@ -334,7 +449,7 @@ function crew() {
  ${sk && b === mb ? `<form id="bnewsf" class="grid2" style="grid-template-columns:1fr auto;margin-top:8px"><input id="bnt" placeholder="Mitteilung an Crew ${esc(b.name)}" aria-label="Mitteilung an die Crew" maxlength="500"><button class="btn">Senden</button></form>` : ''}</div>`).join('');
   if (D.me.orga || D.me.admin) h += adminPeople();
   if (mb) h += duties(mb, sk);
-  if (mb) h += `<div class="card"><h2>Crewliste für den Charter</h2><p class="mute" style="margin:0 0 8px">Ausweisdaten gehören nicht in die App. Schick sie direkt an Skipper ${esc(mb.sk)}, zum Beispiel per Nachricht, und hake hier ab, dass du es erledigt hast.</p>
+  if (mb) h += `<div class="card" id="sec-crewdata"><h2>Crewliste für den Charter</h2><p class="mute" style="margin:0 0 8px">Ausweisdaten gehören nicht in die App. Schick sie direkt an Skipper ${esc(mb.sk)}, zum Beispiel per Nachricht, und hake hier ab, dass du es erledigt hast.</p>
  <label class="chk" style="border:0"><input type="checkbox" data-sent="1" ${D.me.crew_sent ? 'checked' : ''}><span class="t">Meine Crewdaten habe ich an ${sk ? 'den Charter' : 'Skipper ' + esc(mb.sk)} geschickt</span></label></div>`;
   return h;
 }
@@ -358,7 +473,7 @@ function adminPeople() {
 }
 
 function duties(mb, sk) {
-  return `<div class="card"><h2>Aufgaben an Bord: ${esc(mb.name)}</h2><p class="mute" style="margin:0 0 6px">${sk ? 'Du vergibst die Aufgaben für deine Crew.' : 'Vergibt Skipper ' + esc(mb.sk) + '.'} Navigation, Wetter, Technik, Sicherheit und Hafenmanöver liegen beim Skipper.</p>
+  return `<div class="card" id="sec-duty"><h2>Aufgaben an Bord: ${esc(mb.name)}</h2><p class="mute" style="margin:0 0 6px">${sk ? 'Du vergibst die Aufgaben für deine Crew.' : 'Vergibt Skipper ' + esc(mb.sk) + '.'} Navigation, Wetter, Technik, Sicherheit und Hafenmanöver liegen beim Skipper.</p>
  ${ROLES.map(([k, t, x]) => { const pid = S.duties[mb.id + ':' + k]; return `<div class="row"><div><b>${t}</b><div class="mute">${x}</div></div>${sk ? `<select data-duty="${k}" aria-label="${t}" style="width:auto;min-height:40px"><option value="">offen</option>${mb.crew.filter(p => p.id !== mb.skipper).map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : `<span class="pill ${pid ? (pid === D.me.id ? 'p-due' : 'p-off') : 'p-maybe'}">${pid ? esc(nm(pid)) : 'offen'}</span>`}</div>`; }).join('')}</div>`;
 }
 
@@ -367,7 +482,7 @@ function listen() {
   const seg = `<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button data-lt="einkauf" aria-pressed="${U.lt === 'einkauf'}">Einkauf Boot</button><button data-lt="pack" aria-pressed="${U.lt === 'pack'}">Meine Packliste</button></div>`;
   if (U.lt === 'pack') {
     const P = D.me.pack || [], n = P.filter(i => i < PACK().length).length;
-    return seg + `<div class="card"><h2>${n} von ${PACK().length} eingepackt</h2>${PACK().map((x, k) => `<label class="chk ${P.includes(k) ? 'done' : ''}"><input type="checkbox" data-pack="${k}" ${P.includes(k) ? 'checked' : ''}><span class="t">${esc(x)}</span></label>`).join('')}</div><p class="note">Vorlage von der Orga, für alle gleich. Nur du siehst deine Haken.</p>`;
+    return seg + `<div class="card" id="sec-pack"><h2>${n} von ${PACK().length} eingepackt</h2>${PACK().map((x, k) => `<label class="chk ${P.includes(k) ? 'done' : ''}"><input type="checkbox" data-pack="${k}" ${P.includes(k) ? 'checked' : ''}><span class="t">${esc(x)}</span></label>`).join('')}</div><p class="note">Vorlage von der Orga, für alle gleich. Nur du siehst deine Haken.</p>`;
   }
   const bid = U.boat || D.myBoat?.id || D.boats[0]?.id, b = D.bb[bid], own = bid === D.me.boat;
   const L = S.items.filter(i => i.boat === bid), left = L.filter(i => !i.done).length;
@@ -390,10 +505,10 @@ function plan() {
  <div class="gantt"><span></span><div class="gax">${ticks.map((x, i) => `<span style="left:${pos(x)}%;${i === 0 ? 'transform:none' : i === ticks.length - 1 ? 'transform:translateX(-100%)' : ''}">${fmt(x)}</span>`).join('')}</div>
  ${G.map(p => `<span>${esc(p.name)}</span><div class="gbar"><span class="g-t" style="left:${pos(t.start)}%;width:${pos(t.end) - pos(t.start)}%"></span>${bar(p.acc.pre, 'g-a')}${bar(p.acc.post, 'g-a')}</div>`).join('') || '<span></span><p class="mute" style="margin:0">Noch niemand eingetragen.</p>'}</div>
  <div class="leg"><span><i style="background:var(--sig)"></i>Unterkunft gewünscht</span><span><i style="background:color-mix(in srgb,var(--sea) 30%,transparent)"></i>Törn ${fmt(t.start)}–${fmt(t.end)}</span></div></div>
- <div class="card"><h2>Mein Zeitraum</h2>
+ <div class="card" id="sec-acc"><h2>Mein Zeitraum</h2><p class="mute" style="margin:0 0 6px">Würdest du vor oder nach dem Törn eine Unterkunft mit anderen teilen? Wenn nicht, tippe auf „Brauche ich nicht“.</p>
  ${[['pre', 'Vorher', a.pre, addDays(t.start, -1), t.start], ['post', 'Nachher', a.post, t.end, addDays(t.end, 1)]].map(([k, l, r, d1, d2]) => `<label class="chk" style="border:0"><input type="checkbox" id="on-${k}" ${r ? 'checked' : ''}><span class="t">${l} eine Unterkunft teilen</span></label>
  <div class="grid2"><div><label class="mute" for="${k}-a">von</label><input type="date" id="${k}-a" value="${r ? r[0] : d1}"></div><div><label class="mute" for="${k}-b">bis</label><input type="date" id="${k}-b" value="${r ? r[1] : d2}"></div></div>`).join('')}
- <button class="btn wide" style="margin-top:12px" data-a="acc">Speichern</button></div>
+ <div class="grid2" style="margin-top:12px"><button class="btn" data-a="acc">Speichern</button><button class="btn ghost" data-a="accnone">Brauche ich nicht</button></div></div>
  <div class="dis" role="note"><b>Nur Wünsche, keine Planung</b>Die Route entscheiden allein die Skipper, je nach Wetter, Wind und Organisation. Ein Wunsch hier ist keine Zusage.</div>
  <div class="card"><h2>Routenwünsche</h2>${W.map(w => { const on = w.votes.includes(D.me.id); return `<div class="row"><div>${esc(w.text)}<div class="mute">von ${esc(nm(w.by))}</div></div><div class="acts"><button class="vote" data-vote="${w.id}" aria-pressed="${on}" aria-label="${on ? 'Stimme zurücknehmen' : 'Dafür stimmen'}">▲ ${w.votes.length}</button>${w.by === D.me.id || D.me.skipper || D.me.admin ? `<button class="x" data-wishdel="${w.id}" aria-label="Wunsch löschen">×</button>` : ''}</div></div>`; }).join('') || '<p class="mute" style="margin:0">Noch keine Wünsche.</p>'}
  <form id="wish" class="grid2" style="grid-template-columns:1fr auto;margin-top:10px"><input id="wt" placeholder="Bucht, Ort oder Idee" aria-label="Neuer Wunsch" maxlength="120"><button class="btn" aria-label="Wunsch hinzufügen">+</button></form>
@@ -408,6 +523,7 @@ function infos() {
  ${D.boats.map(b => `<div class="row"><div>Skipper ${esc(b.name)}</div><span class="mute">${esc(b.sk)}</span></div>`).join('')}</div>
  <div class="card"><h2>Grobe Route</h2><p style="margin:0">${esc(t.route || 'folgt')}</p><p class="mute" style="margin:6px 0 0">Endgültig entscheiden die Skipper vor Ort.</p></div>
  <p class="note">Diese Seite ist auch ohne Netz lesbar, wenn du die App einmal geöffnet hast.</p>
+ <div class="grid2" style="margin-bottom:12px"><button class="btn ghost" data-a="tour">Was kann die App?</button><button class="btn ghost" data-a="wizard">Angaben durchgehen</button></div>
  ${edit ? tripForm() : ''}`;
 }
 
@@ -489,7 +605,7 @@ function konto() {
   const me = D.me, roles = [me.skipper && 'Skipper', me.orga && 'Reise-Orga', me.admin && 'App-Admin'].filter(Boolean);
   const pushOk = 'serviceWorker' in navigator && 'PushManager' in window;
   return `<div class="card"><h2>${esc(me.name)}</h2><p class="mute" style="margin:0">${D.myBoat ? 'Boot ' + esc(D.myBoat.name) : 'Noch kein Boot'}${roles.length ? ' · ' + roles.join(', ') : ''}</p></div>
- <div class="card"><h2>Push-Nachrichten</h2>
+ <div class="card" id="sec-push"><h2>Push-Nachrichten</h2>
  ${!LIVE ? '<p class="mute" style="margin:0">Im Demo-Modus gibt es keine Push-Nachrichten. Sie kommen, sobald die App mit der Datenbank verbunden ist.</p>'
       : !pushOk ? `<p class="mute" style="margin:0">${isIOS && !standalone() ? 'Auf dem iPhone gehen Push-Nachrichten nur, wenn du die App über Teilen → „Zum Home-Bildschirm“ installierst und von dort öffnest.' : 'Dieser Browser kann leider keine Push-Nachrichten empfangen.'}</p>`
         : `<p class="mute" style="margin:0 0 8px">${LS.get('push') ? 'Auf diesem Gerät eingeschaltet.' : 'Auf diesem Gerät aus.'}</p><div class="grid2">${LS.get('push') ? '<button class="btn ghost" data-a="pushoff">Ausschalten</button><button class="btn ghost" data-a="pushtest">Test senden</button>' : '<button class="btn" data-a="pushon" style="grid-column:1/-1">Einschalten</button>'}</div>`}</div>
@@ -502,6 +618,13 @@ function konto() {
  ${!LIVE ? '<button class="btn danger wide" data-a="reset" style="margin-top:8px">Demo-Daten zurücksetzen</button>' : ''}
  <p class="note">Version ${VERSION}${LIVE ? '' : ' · Demo'}</p>`;
 }
+
+function readAcc() {
+  const g = k => document.getElementById(k);
+  const rd = k => { if (!g('on-' + k)?.checked) return null; let a = g(k + '-a').value, b = g(k + '-b').value; if (!a || !b) return null; if (a > b) [a, b] = [b, a]; return [a, b]; };
+  return { pre: rd('pre'), post: rd('post') };
+}
+const wzDue = () => !LS.get('wz-' + D.me.id) && checks().some(x => !x.done && WZ_KEYS.includes(x.k));
 
 /* =====================================================================
    Push
@@ -520,7 +643,7 @@ async function pushOn() {
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
     const j = sub.toJSON();
     const r = await act('push_sub', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, 'Push ist eingeschaltet');
-    if (r) LS.set('push', j.endpoint); render();
+    if (r) { LS.set('push', j.endpoint); if (U.wz != null) U.wz++; } render();
   } catch (e) { toast('Push ging nicht: ' + e.message); }
 }
 async function pushOff() {
@@ -568,9 +691,17 @@ app.addEventListener('click', async e => {
   if (d.pf) { U.pf = d.pf; return keepScroll(render); }
   if (d.gf) { U.gf = d.gf; return keepScroll(render); }
   if (d.boat) { U.boat = +d.boat; return keepScroll(render); }
+  if (d.tour) { const n = tourSlides().length; if (d.tour === 'next') U.tour = Math.min(n - 1, U.tour + 1); else if (d.tour === 'back') U.tour = Math.max(0, U.tour - 1); else { U.tour = null; if (U.wz == null && D && token && wzDue()) startWizard(); } render(); document.getElementById('m').scrollTop = 0; return; }
+  if (d.wz) { if (d.wz === 'next') U.wz++; else if (d.wz === 'back') U.wz = Math.max(0, U.wz - 1); else { U.wz = null; U.tab = 'start'; } if (D) LS.set('wz-' + D.me.id, '1'); render(); document.getElementById('m').scrollTop = 0; return; }
+  if (d.jump) { const [tab, anchor] = d.jump.split('|'); U.tab = tab; if (d.lt) U.lt = d.lt; render(); const el = anchor && document.getElementById(anchor); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } else document.getElementById('m').scrollTop = 0; return; }
   if (d.mode) { lg.mode = d.mode; lg.err = ''; lg.pick = null; return render(); }
   if (d.pick) { lg.pick = d.pick; lg.err = ''; render(); document.getElementById('pin')?.focus(); return; }
   // Aktionen
+  if (d.wzrsvp) { const r = await act('rsvp', { v: d.wzrsvp }); if (r) { if (d.wzrsvp === 'nein') U.wz = wizardSteps().length - 1; else U.wz++; render(); } return; }
+  if (d.wzfly) { const r = await act('done', { k: 'fly', on: true }); if (r) { U.wz++; render(); } return; }
+  if (d.wzcrew) { const r = await act('crew_sent', { on: true }); if (r) { U.wz++; render(); } return; }
+  if (d.wzacc) { const r = await act('acc', d.wzacc === 'none' ? { pre: null, post: null } : readAcc()); if (r) { U.wz++; render(); } return; }
+  if (d.tick) return d.tick === 'crew' ? act('crew_sent', { on: true }, 'Abgehakt') : act('done', { k: d.tick, on: true }, 'Erledigt');
   if (d.rsvp) return act('rsvp', { v: d.rsvp }, 'Gespeichert: ' + d.rsvp);
   if (d.done) return act('done', { k: d.done, on: true }, 'Erledigt');
   if (d.sent) return act('crew_sent', { on: t.checked }, t.checked ? 'Abgehakt' : 'Zurückgesetzt');
@@ -598,11 +729,10 @@ app.addEventListener('click', async e => {
     case 'copy': return navigator.clipboard?.writeText(String(D.trip.iban).replace(/ /g, '')).then(() => toast('IBAN kopiert'), () => toast('Kopieren nicht erlaubt'));
     case 'remind': { if (!confirm('Erinnerung an alle mit offenem Punkt schicken?')) return; if (!LIVE) return toast('Im echten Betrieb geht jetzt eine Push-Nachricht raus.'); const r = await sendPush('remind'); if (r) toast(`Erinnerung an ${r.count} Personen, ${r.sent} davon mit Push erreicht`); return; }
     case 'tpl': return act('item_tpl', {}, 'Grundausstattung übernommen');
-    case 'acc': {
-      const g = k => document.getElementById(k);
-      const rd = k => { if (!g('on-' + k).checked) return null; let a = g(k + '-a').value, b = g(k + '-b').value; if (!a || !b) return null; if (a > b) [a, b] = [b, a]; return [a, b]; };
-      return act('acc', { pre: rd('pre'), post: rd('post') }, 'Zeitraum gespeichert');
-    }
+    case 'acc': { const a = readAcc(); return act('acc', a, a.pre || a.post ? 'Zeitraum gespeichert' : 'Gespeichert: keine Unterkunft nötig'); }
+    case 'accnone': return act('acc', { pre: null, post: null }, 'Gespeichert: keine Unterkunft nötig');
+    case 'wizard': startWizard(); document.getElementById('m').scrollTop = 0; return;
+    case 'tour': U.tour = 0; render(); document.getElementById('m').scrollTop = 0; return;
     case 'hidepin': U.newPin = null; return keepScroll(render);
     case 'awardsopen': return act('awards_open', { on: t.checked }, t.checked ? 'Ergebnisse freigegeben' : 'Ergebnisse versteckt');
     case 'pushon': return pushOn();
@@ -641,6 +771,7 @@ app.addEventListener('submit', async e => {
       else {
         token = r.token; LS.set('token', token); lg.lastPin = pin; lg.pick = null;
         const st = await backend.rpc('api_state', { token, known: 0 }); setState(st); U.tab = 'start';
+        if (!D.me.must_change && wzDue()) { lg.busy = false; startWizard(); return; }
         if (reg) toast('Willkommen, ' + name + '! ' + (D.myBoat ? 'Vorläufig auf ' + D.myBoat.name : ''));
       }
     } catch (x) { lg.err = x.message; }
@@ -650,7 +781,7 @@ app.addEventListener('submit', async e => {
     const forced = f === 'pinchg', old = forced ? (lg.lastPin || v('po')) : v('co'), n1 = forced ? v('pn') : v('cn'), n2 = forced ? v('pn2') : v('cn2');
     if (n1 !== n2) return toast('Die neuen PINs stimmen nicht überein.');
     const r = await act('pin', { old, new: n1 }, 'Neue PIN gespeichert');
-    if (r) lg.lastPin = '';
+    if (r) { lg.lastPin = ''; if (forced && wzDue()) startWizard(); }
     return;
   }
   if (f === 'newsf' || f === 'bnewsf') {

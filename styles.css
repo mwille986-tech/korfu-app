@@ -148,3 +148,34 @@ textarea{font:15px/1.4 Inter;border:1px solid var(--line);border-radius:12px;pad
 details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .sw{display:flex;align-items:center;gap:8px;font-size:14px}
 .sw input{width:22px;height:22px;min-height:0;accent-color:var(--sea)}
+
+/* ---- Führung: was fehlt noch ---- */
+.lead{margin:0 0 12px;color:var(--mute);font-size:15px}
+.need{border:2px solid var(--sig)!important;background:color-mix(in srgb,var(--sig) 7%,var(--card))}
+.need.ok{border-color:var(--ok)!important;background:color-mix(in srgb,var(--ok) 8%,var(--card))}
+.need.slim h3{color:var(--sig);font-size:15px;margin-bottom:2px}
+.needhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.needhead h2{margin:0}
+.prog{height:8px;border-radius:99px;background:color-mix(in srgb,var(--sig) 18%,transparent);margin:8px 0 4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .4s}
+nav button{position:relative}
+.nb{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--sig);color:#fff;font:700 11px/18px Inter;text-align:center}
+.who2 .nb{position:static;display:inline-block;margin-left:6px}
+.flash{animation:flash 1.6s ease}
+@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--sig)}100%{box-shadow:0 0 0 0 transparent}}
+.wz{display:grid;gap:14px;min-height:100%;align-content:start}
+.wzbody{display:grid;gap:10px}
+.wzbody h2{font-size:26px}
+.wzbody p{margin:0;font-size:16px}
+.wznav{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.btn.big{min-height:54px;font-size:16px;text-align:left;justify-content:flex-start;padding:0 18px}
+.dots{display:flex;gap:6px;justify-content:center;padding-top:2px}
+.dots i{width:28px;height:5px;border-radius:9px;background:var(--line)}
+.dots i.on{background:var(--sea)}
+.feats{display:grid;gap:10px}
+.feat{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 1px 0 var(--line)}
+.feat svg{flex:none;background:var(--foam);border-radius:12px;padding:6px;width:42px;height:42px}
+.rise{animation:rise .5s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.rise,.flash{animation:none}.prog i{transition:none}}
+.row>.btn,.row>.vote{flex:none}

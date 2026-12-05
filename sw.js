@@ -1,5 +1,5 @@
 // Service Worker: App offline verfügbar machen und Push-Nachrichten anzeigen.
-const V = 'k27-v2';
+const V = 'k27-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'fonts/fonts.css', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
