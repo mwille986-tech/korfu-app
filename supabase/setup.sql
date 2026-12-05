@@ -5,6 +5,11 @@
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
+-- alte Versionen der öffentlichen Funktionen entfernen (für erneutes Ausführen)
+drop function if exists public.api_ping(), public.api_check_code(text), public.api_names(text),
+  public.api_login(text,text,text), public.api_register(text,text,text), public.api_logout(text),
+  public.api_photo(text,int), public.api_state(text,bigint), public.api_act(text,text,jsonb);
+
 drop schema if exists korfu cascade;
 create schema korfu;
 revoke all on schema korfu from public;

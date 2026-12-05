@@ -134,3 +134,6 @@ select b.id, l.d::date, l.nm, l.at from (values
 join bid b on b.name = l.boat;
 
 drop table pid; drop table bid;
+
+-- PostgREST soll die neuen Funktionen sofort kennen.
+notify pgrst, 'reload schema';
